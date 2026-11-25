@@ -1,6 +1,6 @@
 # ─────────────────────────────────────────────────────────────────────────────
 # Release — Create GitHub release from CHANGELOG, trigger Docker builds
-# Runs on pushes to main when package.json version changes
+# Runs on pushes to main in the upstream repository
 # ─────────────────────────────────────────────────────────────────────────────
 name: Release
 
@@ -15,7 +15,7 @@ concurrency:
 jobs:
   # ── Create release and trigger downstream workflows ──────────────────────
   publish:
-    if: github.event.created == false
+    if: github.repository == 'open-webui/open-webui' && github.event.created == false
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

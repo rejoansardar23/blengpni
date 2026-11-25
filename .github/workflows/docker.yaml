@@ -308,10 +308,27 @@ jobs:
               client_payload: payload,
             });
 
+  dockerhub-credentials:
+    if: ${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') }}
+    runs-on: ubuntu-latest
+    permissions: {}
+    outputs:
+      configured: ${{ steps.check.outputs.configured }}
+    steps:
+      - name: Check for Docker Hub credentials
+        id: check
+        if: ${{ env.DOCKERHUB_USERNAME != '' && env.DOCKERHUB_TOKEN != '' }}
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: echo 'configured=true' >> "$GITHUB_OUTPUT"
+
   copy-to-dockerhub:
     runs-on: ubuntu-latest
-    if: ${{ !cancelled() && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) }}
-    needs: [merge]
+    needs: [merge, dockerhub-credentials]
+    if: ${{ needs.dockerhub-credentials.outputs.configured == 'true' }}
+    permissions:
+      packages: read
     strategy:
       fail-fast: false
       matrix:
