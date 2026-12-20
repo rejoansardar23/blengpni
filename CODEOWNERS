@@ -1,0 +1,9 @@
+# Protected CI, governance, security auth guard, and engineering standards
+/.github/workflows/ @rejoansardar23
+/scripts/ci/ @rejoansardar23
+/ci/ @rejoansardar23
+/docs/engineering/ @rejoansardar23
+/backend/open_webui/utils/blengpni_auth_guard.py @rejoansardar23
+/backend/open_webui/models/blengpni_prod_auth.py @rejoansardar23
+/AGENTS.md @rejoansardar23
+/CONTRIBUTING.md @rejoansardar23

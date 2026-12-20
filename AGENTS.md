@@ -1,0 +1,6 @@
+# Standing Engineering Rules for AI Agents & Contributors (`rejoansardar23/blengpni`)
+
+1. **Exact 100% 4-Layer Completion:** Never ship partial or prototype code. Every feature MUST implement all 4 layers: (1) real SQLAlchemy ORM models + Alembic SQL migration + live SQLAlchemy repositories (zero in-memory runtime adapters), (2) complete domain logic + real cryptography (SHA-256, HMAC-SHA256, AES-256-GCM, Ed25519 — zero FNV-1a/MD5/plaintext secrets), (3) centralized fail-closed `blengpni_auth_guard` + dedicated Pydantic-v2 REST route + roadmap slug alias, and (4) mounted interactive SvelteKit CRUD UI + positive/negative tests.
+2. **Never Auto-Close Master Trackers:** Always reference `Part of #1 (R08-FXX)` or `Part of #2 (R08-FXX)`. NEVER use `Closes #1`, `Fixes #1`, `Closes #2`, or `Fixes #2`.
+3. **Zero Spoofable Identity Headers:** Never trust raw `X-Tenant-Id`, `X-Actor-Id`, `X-Actor-Roles`, or `X-Actor-Permissions` in API routers; always authenticate via `backend/open_webui/utils/blengpni_auth_guard.py`.
+4. **Fail-Closed Verification Gate:** Every commit/PR must pass `ruff format --check`, `ruff check --select=F`, `ty check`, `node --test scripts/ci/verify-pr-evidence.test.mjs`, `run_pytest_json.py` (0 failed, 0 skipped), and `verify-pr-evidence.mjs`.

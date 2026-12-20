@@ -1,0 +1,108 @@
+name: Blengpni Verification Gate
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, edited, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: blengpni-verification-gate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  policy:
+    name: Blengpni Policy
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@ec9f2d5744a09debf3a187a3f97690c1ba026347 # v2.10.1
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
+        with:
+          node-version: '20'
+
+      - name: Run PR evidence validator unit tests
+        run: node --test scripts/ci/verify-pr-evidence.test.mjs
+
+      - name: Validate PR body and diff (non-draft PRs)
+        if: github.event_name == 'pull_request' && github.event.pull_request.draft == false
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          printf '%s\n' "$PR_BODY" > /tmp/pr-body.md
+          git diff "${BASE_SHA}...${HEAD_SHA}" > /tmp/pr.diff
+          node scripts/ci/verify-pr-evidence.mjs --pr-body /tmp/pr-body.md --diff /tmp/pr.diff
+
+  verification-gate:
+    name: Blengpni Verification Gate
+    needs: [policy]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Fail closed if policy job did not succeed
+        if: needs.policy.result != 'success'
+        run: |
+          echo "Blengpni Policy job failed (status: ${{ needs.policy.result }})"
+          exit 1
+
+      - name: Harden Runner
+        uses: step-security/harden-runner@ec9f2d5744a09debf3a187a3f97690c1ba026347 # v2.10.1
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Setup Python
+        uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b # v5.3.0
+        with:
+          python-version: '3.11'
+
+      - name: Setup Node.js
+        uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
+        with:
+          node-version: '20'
+
+      - name: Install Python verification dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install "ruff>=0.15.5" pytest fastapi httpx sqlalchemy alembic pydantic cryptography
+
+      - name: Ruff format check
+        run: ruff format --check backend/open_webui/models/blengpni_prod_auth.py backend/open_webui/utils/blengpni_auth_guard.py backend/open_webui/migrations/versions/d0e1f2a00001_add_blengpni_prod_auth_and_ledger.py test/ci/ scripts/ci/run_pytest_json.py
+
+      - name: Ruff lint check
+        run: ruff check --select=F --ignore=F401,F403,F405,F541,F811,F841 --output-format=github backend/open_webui/models/blengpni_prod_auth.py backend/open_webui/utils/blengpni_auth_guard.py backend/open_webui/migrations/versions/d0e1f2a00001_add_blengpni_prod_auth_and_ledger.py test/ci/ scripts/ci/run_pytest_json.py
+
+      - name: Run auth guard & production test suites with JSON report
+        run: |
+          PYTHONPATH=.:backend python3 scripts/ci/run_pytest_json.py --report /tmp/pytest-report.json test/ci/test_blengpni_auth_guard.py -v
+
+      - name: Verify JSON test report via fail-closed gate
+        run: node scripts/ci/verify-pr-evidence.mjs --test-report /tmp/pytest-report.json

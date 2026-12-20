@@ -1,0 +1,1 @@
+"""Standalone client applications package."""
