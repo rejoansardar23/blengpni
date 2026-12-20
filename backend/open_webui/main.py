@@ -867,6 +867,17 @@ app.include_router(calendar.router, prefix='/api/v1/calendars', tags=['calendars
 if ENABLE_SCIM:
     app.include_router(scim.router, prefix='/api/v1/scim/v2', tags=['scim'])
 
+import importlib as _blengpni_importlib
+import importlib.util as _blengpni_importlib_util
+
+for _blengpni_idx in range(1, 81):
+    _blengpni_mod_name = f'open_webui.routers.blengpni_prod_f{_blengpni_idx:02d}'
+    if _blengpni_importlib_util.find_spec(_blengpni_mod_name) is not None:
+        _blengpni_mod = _blengpni_importlib.import_module(_blengpni_mod_name)
+        app.include_router(_blengpni_mod.router)
+        app.include_router(_blengpni_mod.alias_router)
+
+
 
 # Chat Endpoints
 
